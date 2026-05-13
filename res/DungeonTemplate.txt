@@ -1,32 +1,60 @@
-rows
-cols
-exitRow
-exitCol
-lampRow
-lampCol
-keyRow
-keyCol
-chestRow
-chestCol
-grueRow
-grueCol
-######################
-# #   ################
-# # ##################
-# # ##################
-# # ##################
-# # ##################
-# # ##################
-#           ##########
-######################
-######################
-######################
-######################
-######################
-1|Room description
-0|Room description
-0|Room description
-1|Room description
-0|Room description
-0|Room description
-1|Room description
+9
+9
+1
+7
+6
+1
+3
+3
+6
+7
+1
+1
+7
+1
+#########
+# # # # #
+#       #
+# # # # #
+#       #
+# # # # #
+#       #
+# # # # #
+#########
+0|A damp cave filled with the stench of beast. Something lurks in the darkness.
+0|A narrow passage carved in ancient stone.
+0|The ceiling drips with cold moisture.
+1|Daylight streams through a crack in the rock. This is the exit!
+0|A rough-hewn corridor leading east.
+0|Loose gravel crunches underfoot.
+0|Ancient carvings line the cold stone walls.
+0|The middle of a long corridor, cold and silent.
+0|Strange fungi flicker faintly, then fade.
+0|The corridor curves slightly eastward.
+0|The passage narrows before opening into darkness.
+0|A junction in the cave. Passages lead north and south.
+0|An old iron key hangs from a rusty hook on the wall.
+0|Bones of a previous adventurer litter the floor.
+0|A damp alcove with mossy walls and dripping ceiling.
+0|Cold stone walls press in from both sides.
+0|The air grows stale and heavy here.
+0|A low beam forces you to crouch as you pass through.
+0|The heart of the dungeon — utterly dark and silent.
+0|Distant dripping echoes through the stone passages.
+0|The floor slopes slightly downward here.
+0|A worn path suggests many have passed this way.
+0|A dead-end nook. Nothing useful here.
+0|Something has been scratched into the wall, but you cannot read it.
+0|The passage widens briefly before narrowing again.
+0|A broken torch mount rusts on the wall.
+1|A golden lamp rests on a stone pedestal, waiting to be claimed.
+0|Faint light from the north fades quickly into shadow.
+0|Rough cave walls close in on all sides.
+0|The floor is worn smooth by the passage of many feet.
+0|A low rumble echoes through the rock around you.
+0|You can almost sense open air somewhere ahead.
+1|A glowing chest sits atop a stone altar. The treasure awaits!
+1|You stand at the dungeon entrance. Darkness looms to the north.
+0|The dungeon grows darker with each step you take.
+0|An eerie silence fills this dead-end corner.
+0|A narrow dead-end passage. Nothing here but shadow.

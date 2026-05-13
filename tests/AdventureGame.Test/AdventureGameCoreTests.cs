@@ -10,6 +10,7 @@ namespace AdventureGame.Tests
     public class AdventureGameCoreTests
     {
         // ---- Reflection helpers -------------------------------------------------
+
         private static T GetField<T>(object target, string name)
         {
             var f = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
@@ -33,7 +34,7 @@ namespace AdventureGame.Tests
 
         private static string CaptureOut(Action act)
         {
-            var sw = new StringWriter();
+            var sw       = new StringWriter();
             var original = Console.Out;
             Console.SetOut(sw);
             try { act(); }
@@ -41,9 +42,22 @@ namespace AdventureGame.Tests
             return sw.ToString();
         }
 
-        // ---- Constants accessors (public readonly) ------------------------------
         private static string Const(object g, string field) =>
             (string)g.GetType().GetField(field, BindingFlags.Instance | BindingFlags.Public)!.GetValue(g)!;
+
+        // ---- Dungeon layout (9×9) after Init() ----------------------------------
+        //
+        //  #########      rows 0 & 8: all walls
+        //  # # # # #      row 1: rooms at cols 1,3,5,7
+        //  #       #      row 2: rooms at cols 1-7
+        //  # # # # #      row 3: rooms at cols 1,3,5,7   key at [3,3]
+        //  #       #      row 4: rooms at cols 1-7
+        //  # # # # #      row 5: rooms at cols 1,3,5,7
+        //  #       #      row 6: rooms at cols 1-7       lamp at [6,1], chest at [6,7]
+        //  # # # # #      row 7: rooms at cols 1,3,5,7   start at [7,1]
+        //  #########
+        //
+        //  exit  = [1,7]   grue starts = [1,1]
 
         // ---- Test cases ---------------------------------------------------------
 
@@ -53,42 +67,48 @@ namespace AdventureGame.Tests
             var g = new AdventureGame();
             Call(g, "Init");
 
-            // Adventurer starts at [1,0] (Room 3)
-            Assert.Equal(1, GetField<int>(g, "aRow"));
-            Assert.Equal(0, GetField<int>(g, "aCol"));
+            // Player starts at [7,1]
+            Assert.Equal(7, GetField<int>(g, "aRow"));
+            Assert.Equal(1, GetField<int>(g, "aCol"));
+
+            // Grue starts at [1,1]
+            Assert.Equal(1, GetField<int>(g, "grueRow"));
+            Assert.Equal(1, GetField<int>(g, "grueCol"));
+
+            // Exit at [1,7]
+            Assert.Equal(1, GetField<int>(g, "exitRow"));
+            Assert.Equal(7, GetField<int>(g, "exitCol"));
 
             var dungeon = GetField<Room[,]>(g, "dungeon");
-            var r1 = dungeon[0, 0];
-            var r2 = dungeon[0, 1];
-            var r3 = dungeon[1, 0];
-            var r4 = dungeon[1, 1];
 
-            Assert.True(r1.IsLit());
-            Assert.True(r1.HasSouth());
-            Assert.True(r1.HasEast());
-            Assert.True(r1.HasLamp());
-            Assert.True(r1.HasKey());
-            Assert.Equal("Room 1", r1.GetDescription());
+            // Start room [7,1]: lit, only north exit
+            var startRoom = dungeon[7, 1];
+            Assert.True(startRoom.IsLit());
+            Assert.True(startRoom.HasNorth());
+            Assert.False(startRoom.HasSouth());
+            Assert.False(startRoom.HasEast());
+            Assert.False(startRoom.HasWest());
 
-            Assert.False(r2.IsLit());
-            Assert.True(r2.HasSouth());
-            Assert.True(r2.HasWest());
-            Assert.Equal("Room 2", r2.GetDescription());
+            // Lamp room [6,1]: lit, has lamp
+            Assert.True(dungeon[6, 1].IsLit());
+            Assert.True(dungeon[6, 1].HasLamp());
 
-            Assert.True(r3.IsLit());
-            Assert.True(r3.HasNorth());
-            Assert.True(r3.HasEast());
-            Assert.True(r3.HasChest());
-            Assert.Equal("Room 3", r3.GetDescription());
+            // Key room [3,3]: dark, has key
+            Assert.False(dungeon[3, 3].IsLit());
+            Assert.True(dungeon[3, 3].HasKey());
 
-            Assert.False(r4.IsLit());
-            Assert.True(r4.HasNorth());
-            Assert.True(r4.HasWest());
-            Assert.Equal("Room 4", r4.GetDescription());
+            // Chest room [6,7]: lit, has chest
+            Assert.True(dungeon[6, 7].IsLit());
+            Assert.True(dungeon[6, 7].HasChest());
+
+            // Exit room [1,7]: lit, marked as exit
+            Assert.True(dungeon[1, 7].IsLit());
+            Assert.True(dungeon[1, 7].HasExit());
 
             Assert.False(GetField<bool>(g, "isChestOpen"));
             Assert.False(GetField<bool>(g, "hasPlayerQuit"));
             Assert.True(GetField<bool>(g, "isAdventureAlive"));
+            Assert.False(GetField<bool>(g, "hasPlayerWon"));
             Assert.Equal(string.Empty, GetField<string>(g, "lastDirection"));
         }
 
@@ -98,15 +118,16 @@ namespace AdventureGame.Tests
             var g = new AdventureGame();
             Call(g, "Init");
 
-            // Start in Room 3 (lit)
+            // Start in [7,1] (lit) — should show room description
             var out1 = CaptureOut(() => Call(g, "ShowScene"));
-            Assert.Contains("Room 3", out1);
+            Assert.Contains("dungeon entrance", out1);
 
-            // Move to Room 2 (dark) and ensure no lamp: W to r1, D to r2
+            // Move north to [6,1] (lamp room, lit)
             var GO_NORTH = Const(g, "GO_NORTH");
-            var GO_EAST  = Const(g, "GO_EAST");
-            Call(g, "ProcessInput", GO_NORTH); // to r1
-            Call(g, "ProcessInput", GO_EAST);  // to r2 (dark)
+            Call(g, "ProcessInput", GO_NORTH);
+
+            // Move north again to [5,1] (dark, no lamp)
+            Call(g, "ProcessInput", GO_NORTH);
             var out2 = CaptureOut(() => Call(g, "ShowScene"));
             Assert.Contains("pitch black", out2);
         }
@@ -119,26 +140,18 @@ namespace AdventureGame.Tests
 
             var GO_NORTH = Const(g, "GO_NORTH");
             var GO_SOUTH = Const(g, "GO_SOUTH");
-            var GO_EAST  = Const(g, "GO_EAST");
-            var GO_WEST  = Const(g, "GO_WEST");
 
-            // From [1,0] -> Go North to [0,0]
+            // [7,1] → North → [6,1]
             Call(g, "ProcessInput", GO_NORTH);
-            Assert.Equal(0, GetField<int>(g, "aRow"));
-            Assert.Equal(0, GetField<int>(g, "aCol"));
+            Assert.Equal(6, GetField<int>(g, "aRow"));
+            Assert.Equal(1, GetField<int>(g, "aCol"));
             Assert.Equal(GO_SOUTH, GetField<string>(g, "lastDirection"));
 
-            // From [0,0] -> Go East to [0,1]
-            Call(g, "ProcessInput", GO_EAST);
-            Assert.Equal(0, GetField<int>(g, "aRow"));
+            // [6,1] → South → [7,1]
+            Call(g, "ProcessInput", GO_SOUTH);
+            Assert.Equal(7, GetField<int>(g, "aRow"));
             Assert.Equal(1, GetField<int>(g, "aCol"));
-            Assert.Equal(GO_WEST, GetField<string>(g, "lastDirection"));
-
-            // From [0,1] -> West back to [0,0]
-            Call(g, "ProcessInput", GO_WEST);
-            Assert.Equal(0, GetField<int>(g, "aRow"));
-            Assert.Equal(0, GetField<int>(g, "aCol"));
-            Assert.Equal(GO_EAST, GetField<string>(g, "lastDirection"));
+            Assert.Equal(GO_NORTH, GetField<string>(g, "lastDirection"));
         }
 
         [Fact]
@@ -147,45 +160,54 @@ namespace AdventureGame.Tests
             var g = new AdventureGame();
             Call(g, "Init");
 
-            // From start [1,0] (Room 3) has no West exit.
-            var GO_WEST = Const(g, "GO_WEST");
-
-            var beforeRow = GetField<int>(g, "aRow");
-            var beforeCol = GetField<int>(g, "aCol");
-
-            var output = CaptureOut(() => Call(g, "ProcessInput", GO_WEST));
-            Assert.Contains("cannot go west", output);
-            Assert.Equal(beforeRow, GetField<int>(g, "aRow"));
-            Assert.Equal(beforeCol, GetField<int>(g, "aCol"));
+            // [7,1] has no east exit
+            var GO_EAST = Const(g, "GO_EAST");
+            var output  = CaptureOut(() => Call(g, "ProcessInput", GO_EAST));
+            Assert.Contains("cannot go east", output);
+            Assert.Equal(7, GetField<int>(g, "aRow"));
+            Assert.Equal(1, GetField<int>(g, "aCol"));
         }
 
         [Fact]
-        public void GetLampAndKey_WorkAndRemoveItemsFromRoom()
+        public void GetLamp_WorksAndRemovesItemFromRoom()
         {
             var g = new AdventureGame();
             Call(g, "Init");
 
             var GO_NORTH = Const(g, "GO_NORTH");
             var GET_LAMP = Const(g, "GET_LAMP");
-            var GET_KEY  = Const(g, "GET_KEY");
 
-            // Go to Room 1 where lamp & key are
+            // Move to [6,1] (lamp room)
             Call(g, "ProcessInput", GO_NORTH);
-            var dungeon = GetField<Room[,]>(g, "dungeon");
-            var r1 = dungeon[0, 0];
+            var dungeon  = GetField<Room[,]>(g, "dungeon");
+            var lampRoom = dungeon[6, 1];
+            Assert.True(lampRoom.HasLamp());
 
-            Assert.True(r1.HasLamp());
-            Assert.True(r1.HasKey());
-
-            var out1 = CaptureOut(() => Call(g, "ProcessInput", GET_LAMP));
-            Assert.Contains("You got the lamp!", out1);
+            var output = CaptureOut(() => Call(g, "ProcessInput", GET_LAMP));
+            Assert.Contains("You got the lamp!", output);
             Assert.True(GetField<Adventurer>(g, "adventurer").HasLamp());
-            Assert.False(r1.HasLamp()); // removed from room
+            Assert.False(lampRoom.HasLamp());
+        }
 
-            var out2 = CaptureOut(() => Call(g, "ProcessInput", GET_KEY));
-            Assert.Contains("You got the key!", out2);
+        [Fact]
+        public void GetKey_WorksAndRemovesItemFromRoom()
+        {
+            var g = new AdventureGame();
+            Call(g, "Init");
+
+            // Teleport player to key room [3,3] via reflection and give lamp
+            SetField(g, "aRow", 3);
+            SetField(g, "aCol", 3);
+            GetField<Adventurer>(g, "adventurer").SetLamp(true);
+
+            var GET_KEY = Const(g, "GET_KEY");
+            var dungeon = GetField<Room[,]>(g, "dungeon");
+            Assert.True(dungeon[3, 3].HasKey());
+
+            var output = CaptureOut(() => Call(g, "ProcessInput", GET_KEY));
+            Assert.Contains("You got the key!", output);
             Assert.True(GetField<Adventurer>(g, "adventurer").HasKey());
-            Assert.False(r1.HasKey()); // removed from room
+            Assert.False(dungeon[3, 3].HasKey());
         }
 
         [Fact]
@@ -194,67 +216,135 @@ namespace AdventureGame.Tests
             var g = new AdventureGame();
             Call(g, "Init");
 
-            var OPEN_CHEST = Const(g, "OPEN_CHEST");
+            // Teleport to chest room [6,7]
+            SetField(g, "aRow", 6);
+            SetField(g, "aCol", 7);
 
-            // Start is Room 3 (has chest), no key yet
-            var out1 = CaptureOut(() => Call(g, "ProcessInput", OPEN_CHEST));
-            Assert.Contains("do not have the key", out1);
+            var OPEN_CHEST = Const(g, "OPEN_CHEST");
+            var output     = CaptureOut(() => Call(g, "ProcessInput", OPEN_CHEST));
+            Assert.Contains("do not have the key", output);
             Assert.False(GetField<bool>(g, "isChestOpen"));
             Assert.True(GetField<bool>(g, "isAdventureAlive"));
-            Assert.False(GetField<bool>(g, "hasPlayerQuit"));
 
-            // Verify IsGameOver() is false
-            var over = (bool)Call(g, "IsGameOver")!;
-            Assert.False(over);
+            Assert.False((bool)Call(g, "IsGameOver")!);
         }
 
         [Fact]
-        public void OpenChest_WithKey_WinsGame()
+        public void OpenChest_WithKey_SetsPursuitFlag_DoesNotWinYet()
+        {
+            var g = new AdventureGame();
+            Call(g, "Init");
+
+            // Give key and teleport to chest room [6,7]
+            GetField<Adventurer>(g, "adventurer").SetKey(true);
+            SetField(g, "aRow", 6);
+            SetField(g, "aCol", 7);
+
+            var OPEN_CHEST = Const(g, "OPEN_CHEST");
+            var output     = CaptureOut(() => Call(g, "ProcessInput", OPEN_CHEST));
+            Assert.Contains("treasure", output);
+            Assert.True(GetField<bool>(g, "isChestOpen"));
+
+            // The game is NOT over — player must now reach the exit
+            Assert.False((bool)Call(g, "IsGameOver")!);
+            Assert.False(GetField<bool>(g, "hasPlayerWon"));
+        }
+
+        [Fact]
+        public void ReachingExit_AfterChestOpen_WinsGame()
+        {
+            var g = new AdventureGame();
+            Call(g, "Init");
+
+            SetField(g, "isChestOpen", true);
+            SetField(g, "aRow", 1);
+            SetField(g, "aCol", 7); // at exit [1,7]
+
+            CaptureOut(() => Call(g, "UpdateGameState"));
+            Assert.True(GetField<bool>(g, "hasPlayerWon"));
+            Assert.True((bool)Call(g, "IsGameOver")!);
+        }
+
+        [Fact]
+        public void ReachingExit_BeforeChestOpen_DoesNotWin()
+        {
+            var g = new AdventureGame();
+            Call(g, "Init");
+
+            // isChestOpen stays false
+            SetField(g, "aRow", 1);
+            SetField(g, "aCol", 7); // at exit [1,7]
+
+            CaptureOut(() => Call(g, "UpdateGameState"));
+            Assert.False(GetField<bool>(g, "hasPlayerWon"));
+            Assert.False((bool)Call(g, "IsGameOver")!);
+        }
+
+        [Fact]
+        public void Grue_Pursuit_KillsWhenItReachesPlayer()
+        {
+            var g = new AdventureGame();
+            Call(g, "Init");
+
+            // Open chest and place grue one step from player
+            SetField(g, "isChestOpen", true);
+            SetField(g, "aRow", 4);
+            SetField(g, "aCol", 3);  // player at [4,3]
+            SetField(g, "grueRow", 3);
+            SetField(g, "grueCol", 3); // grue one step north at [3,3]
+
+            // UpdateGameState: [4,3] is not exit → grue moves [3,3]→[4,3] → collision
+            var output = CaptureOut(() => Call(g, "UpdateGameState"));
+            Assert.Contains("devoured", output);
+            Assert.False(GetField<bool>(g, "isAdventureAlive"));
+            Assert.True((bool)Call(g, "IsGameOver")!);
+        }
+
+        [Fact]
+        public void Grue_WinCheckBeforePursuit_PlayerAtExitSurvives()
+        {
+            var g = new AdventureGame();
+            Call(g, "Init");
+
+            // Grue adjacent to exit, chest open, player at exit
+            SetField(g, "isChestOpen", true);
+            SetField(g, "aRow", 1);
+            SetField(g, "aCol", 7); // player at exit
+            SetField(g, "grueRow", 2);
+            SetField(g, "grueCol", 7); // grue one step away
+
+            // Win check fires before grue moves → player wins
+            CaptureOut(() => Call(g, "UpdateGameState"));
+            Assert.True(GetField<bool>(g, "hasPlayerWon"));
+            Assert.True(GetField<bool>(g, "isAdventureAlive")); // not devoured
+        }
+
+        [Fact]
+        public void Grue_Death_WhenInDarkRoomNoLampAndNotBacktracking()
         {
             var g = new AdventureGame();
             Call(g, "Init");
 
             var GO_NORTH = Const(g, "GO_NORTH");
             var GO_SOUTH = Const(g, "GO_SOUTH");
-            var GET_KEY  = Const(g, "GET_KEY");
-            var OPEN_CHEST = Const(g, "OPEN_CHEST");
-
-            // Go to Room1, grab key, back to Room3, open chest
-            Call(g, "ProcessInput", GO_NORTH);
-            Call(g, "ProcessInput", GET_KEY);
-            Call(g, "ProcessInput", GO_SOUTH);
-
-            var output = CaptureOut(() => Call(g, "ProcessInput", OPEN_CHEST));
-            Assert.Contains("You got the treasure!", output);
-            Assert.True(GetField<bool>(g, "isChestOpen"));
-            Assert.True((bool)Call(g, "IsGameOver")!);
-        }
-
-        [Fact]
-        public void Grue_Death_WhenInDarkNoLampAndNotBacktracking()
-        {
-            var g = new AdventureGame();
-            Call(g, "Init");
-
-            var GO_NORTH = Const(g, "GO_NORTH");
             var GO_EAST  = Const(g, "GO_EAST");
-            var GO_WEST  = Const(g, "GO_WEST");
 
-            // Move to Room1 (lit), then East to Room2 (dark), lastDirection becomes GO_WEST.
-            Call(g, "ProcessInput", GO_NORTH); // to r1 (safe)
-            Call(g, "ProcessInput", GO_EAST);  // to r2 (dark), lastDirection = GO_WEST
+            // Go north to [6,1] (lit lamp room), then north to [5,1] (dark)
+            // No lamp: lastDirection after arriving at [5,1] is GO_SOUTH
+            Call(g, "ProcessInput", GO_NORTH); // → [6,1]
+            Call(g, "ProcessInput", GO_NORTH); // → [5,1], lastDirection = GO_SOUTH
 
-            // In dark room with no lamp; issuing a command not equal to lastDirection triggers Grue.
-            var out1 = CaptureOut(() => Call(g, "ProcessInput", GO_EAST)); // not backtracking
+            // Press something other than GO_SOUTH while in dark without lamp → Grue kills
+            var out1 = CaptureOut(() => Call(g, "ProcessInput", GO_NORTH));
             Assert.Contains("eaten alive", out1);
             Assert.False(GetField<bool>(g, "isAdventureAlive"));
             Assert.True((bool)Call(g, "IsGameOver")!);
 
-            // Ensure backtracking would have been allowed (sanity): reset and try GO_WEST
+            // Backtracking (pressing GO_SOUTH) should be allowed
             Call(g, "Init");
-            Call(g, "ProcessInput", GO_NORTH);
-            Call(g, "ProcessInput", GO_EAST); // in dark again, lastDirection = GO_WEST
-            var out2 = CaptureOut(() => Call(g, "ProcessInput", GO_WEST)); // backtracking equals lastDirection
+            Call(g, "ProcessInput", GO_NORTH); // → [6,1]
+            Call(g, "ProcessInput", GO_NORTH); // → [5,1] dark, lastDirection = GO_SOUTH
+            var out2 = CaptureOut(() => Call(g, "ProcessInput", GO_SOUTH)); // backtrack
             Assert.DoesNotContain("eaten alive", out2);
             Assert.True(GetField<bool>(g, "isAdventureAlive"));
         }
@@ -262,10 +352,10 @@ namespace AdventureGame.Tests
         [Fact]
         public void Quit_SetsFlagAndEndsGame()
         {
-            var g = new AdventureGame();
+            var g    = new AdventureGame();
             Call(g, "Init");
 
-            var QUIT = Const(g, "QUIT");
+            var QUIT   = Const(g, "QUIT");
             var output = CaptureOut(() => Call(g, "ProcessInput", QUIT));
 
             Assert.Contains("quit the game", output);
@@ -304,13 +394,42 @@ namespace AdventureGame.Tests
         }
 
         [Fact]
-        public void Start_FullHappyPath_WinByTreasure()
+        public void Start_FullHappyPath_WinByReachingExit()
         {
-            // Inputs: W (to Room1), L, K, S (back to Room3), O (open chest)
-            var inputs = string.Join(Environment.NewLine, new[] { "W", "L", "K", "S", "O" }) + Environment.NewLine;
+            // Path: get lamp → get key → open chest → reach exit
+            // W=go north, S=go south, D=go east, A=go west
+            //
+            //  W        [7,1]→[6,1]  pick up lamp
+            //  L
+            //  W        [6,1]→[5,1]
+            //  W        [5,1]→[4,1]
+            //  W        [4,1]→[3,1]
+            //  W        [3,1]→[2,1]
+            //  D        [2,1]→[2,2]
+            //  D        [2,2]→[2,3]
+            //  S        [2,3]→[3,3]  pick up key
+            //  K
+            //  W        [3,3]→[2,3]
+            //  D        [2,3]→[2,4]
+            //  D        [2,4]→[2,5]
+            //  D        [2,5]→[2,6]
+            //  D        [2,6]→[2,7]
+            //  S        [2,7]→[3,7]
+            //  S        [3,7]→[4,7]
+            //  S        [4,7]→[5,7]
+            //  S        [5,7]→[6,7]  open chest (grue starts pursuing from [1,1])
+            //  O
+            //  W        [6,7]→[5,7]
+            //  W        [5,7]→[4,7]
+            //  W        [4,7]→[3,7]
+            //  W        [3,7]→[2,7]
+            //  W        [2,7]→[1,7]  EXIT → win
+            var inputs = string.Join(Environment.NewLine,
+                new[] { "W","L","W","W","W","W","D","D","S","K","W","D","D","D","D","S","S","S","S","O","W","W","W","W","W" })
+                + Environment.NewLine;
             Console.SetIn(new StringReader(inputs));
 
-            var outWriter = new StringWriter();
+            var outWriter   = new StringWriter();
             var originalOut = Console.Out;
             Console.SetOut(outWriter);
 
@@ -326,12 +445,11 @@ namespace AdventureGame.Tests
 
             var output = outWriter.ToString();
             Assert.Contains("Welcome to Adventure Game!", output);
-            Assert.Contains("Room 3", output);          // first scene
-            Assert.Contains("Room 1", output);          // after going north
-            Assert.Contains("You got the lamp!", output);
-            Assert.Contains("You got the key!", output);
-            Assert.Contains("You got the treasure!", output);
-            Assert.Contains("Game Over!", output);
+            Assert.Contains("You got the lamp!",  output);
+            Assert.Contains("You got the key!",   output);
+            Assert.Contains("treasure",           output);
+            Assert.Contains("You win!",           output);
+            Assert.Contains("Game Over!",         output);
         }
     }
 }

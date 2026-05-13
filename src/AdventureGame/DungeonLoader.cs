@@ -4,25 +4,26 @@ public static class DungeonLoader
 {
 	private const char Wall = '#';
 
-	public static Room[,] Load(string filePath)
+	public static DungeonData Load(string filePath)
 	{
 		string[] lines = File.ReadAllLines(filePath);
 
-		int rows = int.Parse(lines[0]);
-		int cols = int.Parse(lines[1]);
-
-		int exitRow = int.Parse(lines[2]);
-		int exitCol = int.Parse(lines[3]);
-		int lampRow = int.Parse(lines[4]);
-		int lampCol = int.Parse(lines[5]);
-		int keyRow = int.Parse(lines[6]);
-		int keyCol = int.Parse(lines[7]);
+		int rows     = int.Parse(lines[0]);
+		int cols     = int.Parse(lines[1]);
+		int exitRow  = int.Parse(lines[2]);
+		int exitCol  = int.Parse(lines[3]);
+		int lampRow  = int.Parse(lines[4]);
+		int lampCol  = int.Parse(lines[5]);
+		int keyRow   = int.Parse(lines[6]);
+		int keyCol   = int.Parse(lines[7]);
 		int chestRow = int.Parse(lines[8]);
 		int chestCol = int.Parse(lines[9]);
+		int grueRow  = int.Parse(lines[10]);
+		int grueCol  = int.Parse(lines[11]);
+		int startRow = int.Parse(lines[12]);
+		int startCol = int.Parse(lines[13]);
 
-		// lines[10] and lines[11] are grueRow/grueCol if needed elsewhere
-
-		int layoutStart = 12;
+		int layoutStart       = 14;
 		int descriptionsStart = layoutStart + rows;
 
 		if (lines.Length < descriptionsStart)
@@ -51,11 +52,8 @@ public static class DungeonLoader
 		int descriptionCount = lines.Length - descriptionsStart;
 
 		if (descriptionCount != traversableTiles.Count)
-		{
 			throw new FormatException(
-					$"Description count ({descriptionCount}) must match traversable tile count ({traversableTiles.Count})."
-			);
-		}
+				$"Description count ({descriptionCount}) must match traversable tile count ({traversableTiles.Count}).");
 
 		for (int i = 0; i < traversableTiles.Count; i++)
 		{
@@ -68,39 +66,39 @@ public static class DungeonLoader
 			{
 				"1" => true,
 				"0" => false,
-				_ => throw new FormatException("Room lit value must be 1 or 0.")
+				_   => throw new FormatException("Room lit value must be 1 or 0.")
 			};
-
-			string description = parts[1];
 
 			var (row, col) = traversableTiles[i];
 			Room room = dungeon[row, col];
 
 			room.SetLit(isLit);
-			room.SetDescription(description);
-
-			room.SetLamp(row == lampRow && col == lampCol);
-			room.SetKey(row == keyRow && col == keyCol);
+			room.SetDescription(parts[1]);
+			room.SetLamp(row == lampRow  && col == lampCol);
+			room.SetKey(row  == keyRow   && col == keyCol);
 			room.SetChest(row == chestRow && col == chestCol);
+			room.SetExit(row  == exitRow  && col == exitCol);
 
 			room.SetNorth(IsTraversable(dungeon, row - 1, col));
 			room.SetSouth(IsTraversable(dungeon, row + 1, col));
-			room.SetEast(IsTraversable(dungeon, row, col + 1));
-			room.SetWest(IsTraversable(dungeon, row, col - 1));
+			room.SetEast(IsTraversable(dungeon,  row, col + 1));
+			room.SetWest(IsTraversable(dungeon,  row, col - 1));
 		}
 
-		ValidateTraversableTile(dungeon, exitRow, exitCol, "exit");
+		ValidateTraversableTile(dungeon, exitRow,  exitCol,  "exit");
+		ValidateTraversableTile(dungeon, grueRow,  grueCol,  "grue start");
+		ValidateTraversableTile(dungeon, startRow, startCol, "player start");
 
-		return dungeon;
+		return new DungeonData(dungeon, startRow, startCol, exitRow, exitCol, grueRow, grueCol);
 	}
 
 	private static bool IsTraversable(Room[,] dungeon, int row, int col)
 	{
 		return row >= 0 &&
-					 row < dungeon.GetLength(0) &&
-					 col >= 0 &&
-					 col < dungeon.GetLength(1) &&
-					 dungeon[row, col] != null;
+		       row < dungeon.GetLength(0) &&
+		       col >= 0 &&
+		       col < dungeon.GetLength(1) &&
+		       dungeon[row, col] != null;
 	}
 
 	private static void ValidateTraversableTile(Room[,] dungeon, int row, int col, string name)

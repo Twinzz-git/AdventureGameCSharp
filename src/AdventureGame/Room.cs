@@ -7,12 +7,13 @@ public class Room
 	private bool hasKey;
 	private bool hasChest;
 
+	private bool hasExit;
 	private bool hasNorth;
 	private bool hasSouth;
 	private bool hasEast;
 	private bool hasWest;
 
-	private string description;
+	private string description = null!;
 
 	public Room()
 	{
@@ -20,6 +21,7 @@ public class Room
 		SetLamp(false);
 		SetKey(false);
 		SetChest(false);
+		SetExit(false);
 		SetNorth(false);
 		SetSouth(false);
 		SetEast(false);
@@ -45,6 +47,11 @@ public class Room
 	public bool HasChest()
 	{
 		return hasChest;
+	}
+
+	public bool HasExit()
+	{
+		return hasExit;
 	}
 
 	public bool HasNorth()
@@ -92,7 +99,11 @@ public class Room
 		hasChest = b;
 	}
 
-	
+	public void SetExit(bool b)
+	{
+		hasExit = b;
+	}
+
 	public void SetNorth(bool b)
 	{
 		hasNorth = b;
@@ -120,6 +131,6 @@ public class Room
 
 	public override string ToString()
 	{
-		return $"Room[isLit={isLit}, hasLamp={hasLamp}, hasKey={hasKey}, hasChest={hasChest}, hasNorth={hasNorth}, hasSouth={hasSouth}, hasEast={hasEast}, hasWest={hasWest}, description={description}]";
+		return $"Room[isLit={isLit}, hasLamp={hasLamp}, hasKey={hasKey}, hasChest={hasChest}, hasExit={hasExit}, hasNorth={hasNorth}, hasSouth={hasSouth}, hasEast={hasEast}, hasWest={hasWest}, description={description}]";
 	}
 }

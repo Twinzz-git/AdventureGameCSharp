@@ -20,7 +20,7 @@ namespace AdventureGame.Tests
             Assert.False(r.HasWest());
             Assert.Equal(string.Empty, r.GetDescription());
 
-            var expected = "Room[isLit=False, hasLamp=False, hasKey=False, hasChest=False, hasNorth=False, hasSouth=False, hasEast=False, hasWest=False, description=]";
+            var expected = "Room[isLit=False, hasLamp=False, hasKey=False, hasChest=False, hasExit=False, hasNorth=False, hasSouth=False, hasEast=False, hasWest=False, description=]";
             Assert.Equal(expected, r.ToString());
         }
 
@@ -169,7 +169,7 @@ namespace AdventureGame.Tests
             var s = r.ToString();
 
             Assert.Equal(
-                "Room[isLit=True, hasLamp=True, hasKey=True, hasChest=False, hasNorth=True, hasSouth=False, hasEast=True, hasWest=False, description=Hallway]",
+                "Room[isLit=True, hasLamp=True, hasKey=True, hasChest=False, hasExit=False, hasNorth=True, hasSouth=False, hasEast=True, hasWest=False, description=Hallway]",
                 s);
         }
     }

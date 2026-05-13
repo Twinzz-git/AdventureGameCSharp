@@ -22,4 +22,11 @@
     <ProjectReference Include="..\..\src\AdventureGame\AdventureGame.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\..\res\DungeonTemplate.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>res\DungeonTemplate.txt</Link>
+    </Content>
+  </ItemGroup>
+
 </Project>
